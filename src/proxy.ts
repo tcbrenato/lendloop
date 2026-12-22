@@ -1,12 +1,8 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-// The board is for signed-in users only. Real authorization still happens in every
-// Convex function; this only avoids rendering the page for anonymous visitors.
-const isProtected = createRouteMatcher(["/board(.*)"]);
-
-export default clerkMiddleware(async (auth, request) => {
-  if (isProtected(request)) await auth.protect();
-});
+// Makes the Clerk session available to server code. Access checks live where the data is:
+// `src/app/board/layout.tsx` for the page, and every Convex function for the data itself.
+export default clerkMiddleware();
 
 export const config = {
   matcher: [

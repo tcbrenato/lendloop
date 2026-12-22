@@ -1,5 +1,7 @@
 # Self-hosted n8n for LendLoop's automations.
-# Values come from `.env` next to this file (copy `.env.example`); nothing secret lives here.
+# Values come from `n8n/.env` next to this file (copy the n8n section of `.env.example`).
+# Kept out of the project root so Next.js never loads these secrets.
+# Run from the repo root: docker compose -f n8n/docker-compose.yml up -d
 services:
   n8n:
     image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-stable}
@@ -24,7 +26,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - n8n_data:/home/node/.n8n
-      - ./n8n/workflows:/workflows:ro
+      - ./workflows:/workflows:ro
 
 volumes:
   n8n_data:

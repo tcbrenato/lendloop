@@ -27,7 +27,7 @@ What to change before real neighbors use it.
 
 ## Secrets
 
-- Move secrets out of `.env` files into a secret manager (Doppler, 1Password, AWS/GCP Secret
+- Move secrets out of `.env` files (`.env.local`, `n8n/.env`) into a secret manager (Doppler, 1Password, AWS/GCP Secret
   Manager, Docker/Kubernetes secrets) and inject them at runtime.
 - Use different secrets per environment. Rotate the HMAC secrets regularly. For rotation
   without downtime, accept two secrets during the switch (current and next) on the receiving

@@ -58,8 +58,8 @@ Each loan shows its recent automation activity, e.g. *"Reminder sent 2 days ago"
 | `convex/lib/hmac.ts` | HMAC-SHA256 signing and constant-time verification. |
 | `src/app/page.tsx` | Public page. |
 | `src/app/board/page.tsx`, `src/components/*` | Signed-in board and admin view. |
-| `src/proxy.ts` | Clerk middleware; keeps anonymous visitors off `/board`. |
-| `n8n/workflows/*.json` | Exported workflows (no secrets). |
+| `src/proxy.ts`, `src/app/board/layout.tsx` | Clerk middleware; the layout sends anonymous visitors to sign in. |
+| `n8n/docker-compose.yml`, `n8n/workflows/*.json` | n8n container and exported workflows (no secrets). |
 | `convex/*.test.ts` | Tests for access control, borrowing rules, HMAC and idempotency. |
 
 ---
@@ -124,11 +124,11 @@ such as `cloudflared tunnel --url http://localhost:5678` and use that URL instea
 ### 5. n8n
 
 ```bash
-cp .env.example .env    # then fill in the n8n section: same two secrets, a new N8N_ENCRYPTION_KEY,
-                        # and LENDLOOP_CONVEX_SITE_URL (local: http://host.docker.internal:3211,
-                        # cloud: the NEXT_PUBLIC_CONVEX_SITE_URL / https://<name>.convex.site)
-docker compose up -d
-docker compose exec n8n n8n import:workflow --separate --input=/workflows
+cp .env.example n8n/.env   # keep only the n8n section: same two secrets, a new N8N_ENCRYPTION_KEY,
+                           # and LENDLOOP_CONVEX_SITE_URL (local: http://host.docker.internal:3211,
+                           # cloud: the NEXT_PUBLIC_CONVEX_SITE_URL / https://<name>.convex.site)
+docker compose -f n8n/docker-compose.yml up -d
+docker compose -f n8n/docker-compose.yml exec n8n n8n import:workflow --separate --input=/workflows
 ```
 
 Open <http://localhost:5678>, create the owner account, then **activate** "LendLoop - Loan
@@ -181,10 +181,10 @@ loan's `endDate` to a past day, then run "LendLoop - Overdue reminders" manually
 | Convex env | `N8N_NOTIFY_WEBHOOK_URL` | Where loan events are sent. |
 | Convex env | `CONVEX_TO_N8N_SECRET` | Signs Convex → n8n requests. |
 | Convex env | `N8N_TO_CONVEX_SECRET` | Verifies n8n → Convex requests. |
-| `.env` (Docker) | `CONVEX_TO_N8N_SECRET`, `N8N_TO_CONVEX_SECRET` | Same values, used by the n8n Code nodes through `$env`. |
-| `.env` (Docker) | `LENDLOOP_CONVEX_SITE_URL` | Convex HTTP actions base URL. |
-| `.env` (Docker) | `N8N_ENCRYPTION_KEY` | Encrypts n8n credentials at rest. |
-| `.env` (Docker) | `N8N_VERSION`, `TIMEZONE` | Optional. |
+| `n8n/.env` (Docker) | `CONVEX_TO_N8N_SECRET`, `N8N_TO_CONVEX_SECRET` | Same values, used by the n8n Code nodes through `$env`. |
+| `n8n/.env` (Docker) | `LENDLOOP_CONVEX_SITE_URL` | Convex HTTP actions base URL. |
+| `n8n/.env` (Docker) | `N8N_ENCRYPTION_KEY` | Encrypts n8n credentials at rest. |
+| `n8n/.env` (Docker) | `N8N_VERSION`, `TIMEZONE` | Optional. |
 
 All `.env*` files except `.env.example` are git-ignored.
 
@@ -197,7 +197,7 @@ Clerk JWT, and `requireUser` loads the user row by the token's `tokenIdentifier`
 always created with role `user`; the only way to change a role is the internal `users:setRole`,
 callable from the CLI or dashboard, not from a browser. Every query and mutation checks
 ownership or admin rights itself, so the UI hiding a button is never the only protection.
-`src/proxy.ts` additionally keeps anonymous visitors off `/board`, but that is convenience, not
+`src/app/board/layout.tsx` additionally sends anonymous visitors to sign in, but that is convenience, not
 security.
 
 **Input validation.** Convex argument validators reject unknown fields (so a client cannot
@@ -215,8 +215,8 @@ send `ownerId`), and mutations trim and cap text, validate dates and enforce sta
 - Each direction has its own secret, so leaking one does not let an attacker forge the other.
 - Rejections return a generic 401; the reason is only logged.
 
-**Secrets.** Only in `.env.local`, Convex environment variables and the n8n container
-environment. The workflow JSON reads them through `$env.…` expressions and contains no values.
+**Secrets.** Only in `.env.local`, Convex environment variables and `n8n/.env` (the n8n container
+environment, kept out of the project root so Next.js never loads it). The workflow JSON reads them through `$env.…` expressions and contains no values.
 (See PRODUCTION.md for moving them to a secret manager.)
 
 ## Data minimization
