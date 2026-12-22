@@ -4,14 +4,15 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
-import { CATEGORIES, CONDITIONS, errorMessage, todayUtc, type Category, type Condition } from "@/lib/labels";
+import { CATEGORIES, CONDITIONS, errorMessage, type Category, type Condition } from "@/lib/labels";
+import { useToday } from "@/lib/useToday";
 
 type ToolInput = { name: string; category: Category; condition: Condition; description: string };
 const EMPTY: ToolInput = { name: "", category: "power_tools", condition: "good", description: "" };
 
 export function MyListings() {
-  const [today] = useState(todayUtc);
-  const tools = useQuery(api.tools.mine, { today });
+  const today = useToday();
+  const tools = useQuery(api.tools.mine, today ? { today } : "skip");
   const create = useMutation(api.tools.create);
   const [editing, setEditing] = useState<Doc<"tools"> | null>(null);
 

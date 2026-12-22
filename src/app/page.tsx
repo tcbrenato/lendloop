@@ -3,13 +3,13 @@
 import { SignInButton } from "@clerk/nextjs";
 import { Authenticated, Unauthenticated, useQuery } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
 import { api } from "../../convex/_generated/api";
-import { CATEGORIES, todayUtc } from "@/lib/labels";
+import { CATEGORIES } from "@/lib/labels";
+import { useToday } from "@/lib/useToday";
 
 export default function HomePage() {
-  const [today] = useState(todayUtc);
-  const tools = useQuery(api.tools.listPublic, { today });
+  const today = useToday();
+  const tools = useQuery(api.tools.listPublic, today ? { today } : "skip");
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:py-16">

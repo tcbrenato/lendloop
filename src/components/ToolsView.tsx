@@ -4,12 +4,13 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { CATEGORIES, CONDITIONS, errorMessage, todayUtc, type Category } from "@/lib/labels";
+import { CATEGORIES, CONDITIONS, errorMessage, type Category } from "@/lib/labels";
+import { useToday } from "@/lib/useToday";
 
 export function ToolsView({ isAdmin }: { isAdmin: boolean }) {
   const [category, setCategory] = useState<Category | "">("");
-  const [today] = useState(todayUtc);
-  const tools = useQuery(api.tools.list, category ? { category, today } : { today });
+  const today = useToday();
+  const tools = useQuery(api.tools.list, !today ? "skip" : category ? { category, today } : { today });
   const adminRemove = useMutation(api.tools.adminRemove);
 
   return (
