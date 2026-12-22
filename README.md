@@ -4,7 +4,9 @@
 
 A neighborhood tool-lending board. Neighbors list tools, request to borrow them for a date range,
 and lenders approve, decline and mark loans as returned. Two n8n workflows send notifications
-and daily overdue reminders.
+and daily overdue reminders (both **simulated by a log line** for now), and a third one reports
+failures. See [Status and limitations](#status-and-limitations) for what was verified and what
+was not.
 
 Stack: Next.js (App Router) + TypeScript, Clerk (authentication), Convex (data and backend
 logic), n8n self-hosted with Docker (automation).
@@ -275,3 +277,38 @@ environment, kept out of the project root so Next.js never loads it). The workfl
   tampered body), idempotent write-backs, no double reminders, outgoing webhook signing and
   retry scheduling.
 - `convex/lib/hmac.test.ts`: RFC 4231 vector, constant-time compare, round trip.
+
+## Status and limitations
+
+What was verified by hand, on Windows 11 with Node 24, a **local** Convex backend, a Clerk
+development instance and n8n 3.7.4 in Docker:
+
+- `npm run typecheck`, `npm run lint`, `npm test` (37 tests) and `npm run build` pass.
+- In the browser with real Clerk accounts: public page, redirect of anonymous visitors from
+  `/board`, listing a tool, overlap refusal, borrow request, live status updates, admin tab
+  (members, all loans, automation failures) and marking a Trusted Lender.
+- The other side of each flow (a second user and a second lender) was played through the
+  Convex CLI with test identities (`npx convex run ... --identity`), which goes through the same
+  authorization code as the browser.
+- n8n, for real: signed notifications received and logged for a new request and an approval;
+  unsigned, stale and tampered requests refused with 401; a repeated event notified once; the
+  overdue workflow fetched a late loan, logged a reminder and wrote the status back once, also
+  after a second run; a failing execution triggered the error workflow, which logged an alert
+  and recorded it in Convex.
+- With n8n stopped, notifications were retried 5 times and the final failure was shown on the
+  loan and in the admin view.
+
+Known limitations:
+
+- **Notifications and reminders are simulated**: the n8n Code nodes write a log line
+  (`docker compose -f n8n/docker-compose.yml logs n8n`). No email, SMS or push is sent.
+- **The daily schedule was not observed firing at 08:00.** The reminder workflow was run by
+  hand (manual trigger / `n8n execute`). The overdue loan used for that test was created by
+  moving an approved loan's dates into the past, because the app refuses past dates.
+- **No cloud deployment.** Everything ran locally: a local Convex backend (not a Convex cloud
+  project), Next.js in dev mode and n8n on `localhost`. A cloud Convex deployment would also
+  need n8n reachable from the internet (tunnel or hosted n8n). See PRODUCTION.md.
+- Dates are UTC calendar days; there is no time zone setting.
+- Clerk development tokens here carried no name or email, so members choose their display
+  name in the app, and admins are promoted by Clerk user id or email from the CLI.
+
