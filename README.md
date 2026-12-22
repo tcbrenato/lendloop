@@ -131,9 +131,18 @@ docker compose -f n8n/docker-compose.yml up -d
 docker compose -f n8n/docker-compose.yml exec n8n n8n import:workflow --separate --input=/workflows
 ```
 
-Open <http://localhost:5678>, create the owner account, then **activate** "LendLoop - Loan
-notifications" and "LendLoop - Overdue reminders" (the error handler does not need activating).
+Publish (activate) all three workflows. n8n only runs an error workflow that is published:
+
+```bash
+for id in LLloanNotify0001 LLoverdueRemind1 LLerrorHandler01; do
+  docker compose -f n8n/docker-compose.yml exec n8n n8n publish:workflow --id=$id
+done
+```
+
 The two main workflows already point to "LendLoop - Error handler" as their error workflow.
+Open <http://localhost:5678> and create the owner account to see executions.
+On Windows Git Bash, prefix docker commands with `MSYS_NO_PATHCONV=1` so `/workflows` is not
+rewritten into a Windows path.
 
 ### 6. Run the app
 
@@ -170,7 +179,14 @@ Each member picks the name other neighbors see by clicking their name in the boa
 Overdue loans are approved loans whose end date is in the past, and the app refuses past dates.
 To create one for a demo, open the Convex dashboard (`npx convex dashboard`), edit an approved
 loan's `endDate` to a past day, then run "LendLoop - Overdue reminders" manually in n8n
-("Execute workflow"). The loan then shows "Reminder sent just now".
+("Run now"), or from the command line:
+
+```bash
+docker compose -f n8n/docker-compose.yml exec -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id=LLoverdueRemind1
+```
+
+The loan then shows "Reminder sent just now". Mock notifications and reminders are printed in
+`docker compose -f n8n/docker-compose.yml logs n8n` (`CODE_ENABLE_STDOUT=true`).
 
 ---
 

@@ -17,6 +17,8 @@ services:
       # The Code nodes need `crypto` for HMAC and `$env` to read the secrets below.
       - NODE_FUNCTION_ALLOW_BUILTIN=crypto
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # Code node console output goes to the container logs (the mock notifications).
+      - CODE_ENABLE_STDOUT=true
       # Used by the workflows. Secrets are injected here, never stored in workflow JSON.
       - LENDLOOP_CONVEX_SITE_URL=${LENDLOOP_CONVEX_SITE_URL:?set LENDLOOP_CONVEX_SITE_URL in .env}
       - CONVEX_TO_N8N_SECRET=${CONVEX_TO_N8N_SECRET:?set CONVEX_TO_N8N_SECRET in .env}

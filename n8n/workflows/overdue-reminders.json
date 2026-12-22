@@ -24,6 +24,17 @@
       ]
     },
     {
+      "parameters": {},
+      "id": "b0",
+      "name": "Run now (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
       "parameters": {
         "jsCode": "// HMAC-SHA256 over \"timestamp.METHOD.path.body\", same scheme as convex/lib/hmac.ts.\nconst crypto = require('crypto');\nfunction sign(method, path, body) {\n  const secret = $env.N8N_TO_CONVEX_SECRET;\n  if (!secret) throw new Error('N8N_TO_CONVEX_SECRET is not set');\n  const timestamp = Math.floor(Date.now() / 1000).toString();\n  const signature = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${method}.${path}.${body}`)\n    .digest('hex');\n  return { timestamp, signature };\n}\n\nreturn [{ json: sign('GET', '/n8n/overdue-loans', '') }];"
       },
@@ -148,6 +159,17 @@
   ],
   "connections": {
     "Every day at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Sign fetch request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (manual)": {
       "main": [
         [
           {
