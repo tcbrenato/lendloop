@@ -1,0 +1,178 @@
+{
+  "id": "LLloanNotify0001",
+  "name": "LendLoop - Loan notifications",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-loan-event",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a1",
+      "name": "Loan event webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6b1f9a52-3c1e-4d8a-9a51-1e2d3c4b5a60"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verifies the HMAC sent by Convex before anything else runs.\nconst crypto = require('crypto');\nconst MAX_SKEW_SECONDS = 300;\nconst PATH = '/webhook/lendloop-loan-event';\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nconst raw = item.binary && item.binary.data\n  ? (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8')\n  : JSON.stringify(item.json.body); // fallback if raw body is not available\n\nfunction reject(reason) {\n  console.warn('[LendLoop] rejected webhook: ' + reason);\n  return [{ json: { valid: false } }];\n}\n\nconst secret = $env.CONVEX_TO_N8N_SECRET;\nif (!secret) throw new Error('CONVEX_TO_N8N_SECRET is not set');\nconst timestamp = String(headers['x-lendloop-timestamp'] || '');\nconst signature = String(headers['x-lendloop-signature'] || '');\nif (!/^\\d+$/.test(timestamp) || !signature) return reject('missing headers');\nif (Math.abs(Date.now() / 1000 - Number(timestamp)) > MAX_SKEW_SECONDS) return reject('stale timestamp');\n\nconst expected = crypto\n  .createHmac('sha256', secret)\n  .update(timestamp + '.POST.' + PATH + '.' + raw)\n  .digest('hex');\nconst a = Buffer.from(expected, 'utf8');\nconst b = Buffer.from(signature.toLowerCase(), 'utf8');\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return reject('bad signature');\n\nreturn [{ json: { valid: true, payload: JSON.parse(raw) } }];"
+      },
+      "id": "a2",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a3",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock notification: logs the message. Swap for email/SMS/push in production.\n// Convex retries deliveries, so the same eventId can arrive twice: remember recent ids.\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || [];\nconst p = $input.first().json.payload;\n\nif (store.seen.includes(p.eventId)) {\n  console.log('[LendLoop] duplicate event ignored: ' + p.eventId);\n  return [{ json: { ok: true, duplicate: true } }];\n}\n\nconst messages = {\n  pending: 'New request to borrow your ' + p.toolName + ' (' + p.startDate + ' to ' + p.endDate + ').',\n  approved: 'Your request for the ' + p.toolName + ' was approved. Pick-up on ' + p.startDate + '.',\n  declined: 'Your request for the ' + p.toolName + ' was declined.',\n  returned: 'Thanks for returning the ' + p.toolName + '!',\n  cancelled: 'Your loan of the ' + p.toolName + ' was cancelled.',\n};\nconst text = messages[p.status] || 'Update on ' + p.toolName + ': ' + p.status;\nconsole.log('[LendLoop] notify user ' + p.recipient.userId + ' (' + p.recipient.name + '): ' + text);\n\nstore.seen = [...store.seen, p.eventId].slice(-500);\nreturn [{ json: { ok: true, eventId: p.eventId, recipient: p.recipient.userId, text } }];"
+      },
+      "id": "a4",
+      "name": "Notify recipient (mock)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a5",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'unauthorized' }) }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "a6",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Loan event webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Notify recipient (mock)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify recipient (mock)": {
+      "main": [
+        [
+          {
+            "node": "Respond 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "LLerrorHandler01"
+  },
+  "pinData": {},
+  "tags": []
+}
