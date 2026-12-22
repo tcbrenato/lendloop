@@ -151,7 +151,10 @@ Admins are promoted from the command line only, never from the app:
 npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
 ```
 
-The person must have signed in once first.
+The person must have signed in once first. If your Clerk token carries no `email` claim, use the
+Clerk user id instead (Clerk dashboard → Users): `{"clerkUserId":"user_…","role":"admin"}`.
+
+Each member picks the name other neighbors see by clicking their name in the board header.
 
 ### Scripts
 
@@ -246,7 +249,7 @@ environment, kept out of the project root so Next.js never loads it). The workfl
 
 ## Tests
 
-`npm test` runs 35 tests with `convex-test` (in-memory backend):
+`npm test` runs 37 tests with `convex-test` (in-memory backend):
 
 - `convex/access.test.ts`: anonymous access, ownership of listings and loans, admin-only
   functions, role cannot be changed through the public API, public list fields.

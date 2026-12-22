@@ -9,6 +9,7 @@ import { AdminView } from "@/components/AdminView";
 import { LoanList } from "@/components/LoanList";
 import { MyListings } from "@/components/MyListings";
 import { ToolsView } from "@/components/ToolsView";
+import { errorMessage } from "@/lib/labels";
 
 const TABS = [
   { id: "tools", label: "All tools" },
@@ -35,6 +36,11 @@ function useStoredUser() {
 export default function BoardPage() {
   const stored = useStoredUser();
   const me = useQuery(api.users.me, stored ? {} : "skip");
+  const updateName = useMutation(api.users.updateName);
+  const editName = () => {
+    const name = prompt("Name shown to other neighbors", me?.name ?? "");
+    if (name !== null) updateName({ name }).catch((e) => alert(errorMessage(e)));
+  };
   const [tab, setTab] = useState<TabId>("tools");
 
   return (
@@ -46,7 +52,9 @@ export default function BoardPage() {
         <div className="flex items-center gap-3 text-sm text-stone-600">
           {me && (
             <span>
-              {me.name}
+              <button onClick={editName} className="underline decoration-dotted" title="Change your display name">
+                {me.name}
+              </button>
               {me.role === "admin" && <span className="badge ml-2 bg-violet-100 text-violet-800">Admin</span>}
               {me.trustedLender && <span className="badge ml-2 bg-emerald-100 text-emerald-800">Trusted Lender</span>}
             </span>

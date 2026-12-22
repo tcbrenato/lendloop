@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { addDays, setup, TODAY } from "./test.setup";
 
 // Scheduled notifications are queued but never run in these tests.
@@ -130,5 +130,24 @@ describe("admin-only functions", () => {
     // Signing in again keeps the stored role.
     await bob.as.mutation(api.users.store, {});
     expect((await bob.as.query(api.users.me, {}))?.role).toBe("user");
+  });
+});
+
+describe("display names", () => {
+  test("each user changes only their own name, and sign-in does not overwrite it", async () => {
+    const { t, bob } = await setup();
+    await bob.as.mutation(api.users.updateName, { name: "  Benny  " });
+    await bob.as.mutation(api.users.store, {});
+    expect((await t.run((ctx) => ctx.db.get(bob.id)))?.name).toBe("Benny");
+    await expect(bob.as.mutation(api.users.updateName, { name: " " })).rejects.toThrow("required");
+    await expect(bob.as.mutation(api.users.updateName, { name: "x".repeat(41) })).rejects.toThrow("at most");
+    await expect(t.mutation(api.users.updateName, { name: "Eve" })).rejects.toThrow("Not authenticated");
+  });
+
+  test("an admin can be promoted by Clerk user id", async () => {
+    const { t, bob } = await setup();
+    await t.mutation(internal.users.setRole, { clerkUserId: "bob", role: "admin" });
+    expect((await bob.as.query(api.users.me, {}))?.role).toBe("admin");
+    await expect(t.mutation(internal.users.setRole, { role: "admin" })).rejects.toThrow("exactly one");
   });
 });
