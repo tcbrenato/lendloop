@@ -284,12 +284,14 @@ What was verified by hand, on Windows 11 with Node 24, a **local** Convex backen
 development instance and n8n 3.7.4 in Docker:
 
 - `npm run typecheck`, `npm run lint`, `npm test` (37 tests) and `npm run build` pass.
-- In the browser with real Clerk accounts: public page, redirect of anonymous visitors from
-  `/board`, listing a tool, overlap refusal, borrow request, live status updates, admin tab
-  (members, all loans, automation failures) and marking a Trusted Lender.
-- The other side of each flow (a second user and a second lender) was played through the
-  Convex CLI with test identities (`npx convex run ... --identity`), which goes through the same
-  authorization code as the browser.
+- In the browser with three real Clerk accounts (two users, one admin): public page, redirect
+  of anonymous visitors from `/board`, listing a tool, overlap and 30-day refusals, a request
+  from user 2 approved by user 1 with the matching notifications in n8n, live status updates,
+  admin tab hidden from regular users, and for the admin: members, all loans, automation
+  failures and marking a Trusted Lender.
+- Extra cases (refused edits, refused approvals by non-lenders, admin-only calls) were also
+  played through the Convex CLI with test identities (`npx convex run ... --identity`), which
+  goes through the same authorization code as the browser.
 - n8n, for real: signed notifications received and logged for a new request and an approval;
   unsigned, stale and tampered requests refused with 401; a repeated event notified once; the
   overdue workflow fetched a late loan, logged a reminder and wrote the status back once, also
